@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# pip install artifact
+=*
+
+# IDE / OS
+.claude/
+.DS_Store
+*.swp
+
+# Env files
+.env

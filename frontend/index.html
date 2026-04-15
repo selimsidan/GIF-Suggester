@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIF Suggester</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #111118;
+    --surface2: #18181f;
+    --border:   rgba(255,255,255,0.07);
+    --border2:  rgba(255,255,255,0.13);
+    --text:     #e8e8f0;
+    --muted:    #6b6b80;
+    --accent:   #7c6af7;
+    --accent2:  #b89dff;
+    --green:    #4ade80;
+    --amber:    #fbbf24;
+    --red:      #f87171;
+    --font:     'Syne', sans-serif;
+    --mono:     'DM Mono', monospace;
+  }
+
+  html, body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    overflow-x: hidden;
+  }
+
+  /* ── Animated grid background ───────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Layout ─────────────────────────────────────────── */
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  /* ── Header ─────────────────────────────────────────── */
+  header {
+    padding: 48px 0 32px;
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+  }
+
+  .logo {
+    width: 44px;
+    height: 44px;
+    background: var(--accent);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+    box-shadow: 0 0 30px rgba(124,106,247,0.4);
+  }
+
+  .header-text h1 {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1;
+  }
+
+  .header-text p {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── Status bar ─────────────────────────────────────── */
+  .status-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 100px;
+    border: 1px solid var(--border2);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+  }
+
+  .badge .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+
+  .badge.ok .dot  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .badge.ok       { color: var(--text); }
+  .badge.warn .dot { background: var(--amber); }
+  .badge.warn      { color: var(--amber); }
+  .badge.err .dot  { background: var(--red); }
+  .badge.err       { color: var(--red); }
+
+  /* ── Chat panel ─────────────────────────────────────── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+
+  .panel-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .panel-header span {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* ── Messages ───────────────────────────────────────── */
+  .messages {
+    min-height: 140px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+  }
+
+  .msg {
+    max-width: 72%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    animation: fadeUp 0.25s ease;
+    position: relative;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.user {
+    align-self: flex-end;
+    background: var(--accent);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg.other {
+    align-self: flex-start;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg-meta {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: rgba(255,255,255,0.4);
+    margin-top: 3px;
+  }
+
+  .msg.other .msg-meta { color: var(--muted); }
+
+  .empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    min-height: 100px;
+  }
+
+  /* ── Input row ──────────────────────────────────────── */
+  .input-row {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .role-toggle {
+    display: flex;
+    background: var(--surface2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .role-btn {
+    padding: 6px 10px;
+    font-size: 10px;
+    font-family: var(--mono);
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .role-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .msg-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-family: var(--font);
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+    min-width: 0;
+  }
+
+  .msg-input:focus { border-color: var(--accent); }
+  .msg-input::placeholder { color: var(--muted); }
+
+  .send-btn, .suggest-btn, .clear-btn {
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .send-btn {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border2);
+  }
+
+  .send-btn:hover { background: var(--border2); }
+
+  /* ── Action bar ──────────────────────────────────────── */
+  .action-bar {
+    display: flex;
+    gap: 8px;
+    padding: 0 16px 14px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .suggest-btn {
+    background: var(--accent);
+    color: #fff;
+    padding: 0 20px;
+    font-size: 14px;
+    box-shadow: 0 0 20px rgba(124,106,247,0.3);
+  }
+
+  .suggest-btn:hover:not(:disabled) {
+    background: #8d7ffe;
+    box-shadow: 0 0 28px rgba(124,106,247,0.5);
+    transform: translateY(-1px);
+  }
+
+  .suggest-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .clear-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .clear-btn:hover { color: var(--text); border-color: var(--border2); }
+
+  /* ── Style modifier row ─────────────────────────────── */
+  .style-row {
+    padding: 0 16px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .style-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .style-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+    min-width: 0;
+  }
+
+  .style-input:focus { border-color: var(--accent); }
+  .style-input::placeholder { color: var(--muted); }
+
+  .quick-fills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex: 1;
+  }
+
+  .quick {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .quick:hover { color: var(--text); border-color: var(--accent); }
+
+  /* ── Intent card ──────────────────────────────────────── */
+  .intent-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: none;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .intent-card.visible { display: block; }
+
+  .intent-header {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+
+  .intent-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .chip {
+    padding: 4px 12px;
+    border-radius: 100px;
+    font-size: 12px;
+    font-family: var(--mono);
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+  }
+
+  .chip.emotion { border-color: rgba(124,106,247,0.4); color: var(--accent2); }
+  .chip.intent  { border-color: rgba(74,222,128,0.3); color: var(--green); }
+  .chip.query   { color: var(--muted); font-size: 11px; }
+  .chip.timing  { border-color: rgba(251,191,36,0.3); color: var(--amber); }
+
+  /* ── GIF grid ───────────────────────────────────────── */
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .results-title {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .results-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .gif-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  @media (max-width: 600px) {
+    .gif-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .gif-card {
+    position: relative;
+    aspect-ratio: 1.5 / 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    group: true;
+  }
+
+  .gif-card:hover {
+    border-color: var(--accent);
+    transform: scale(1.02);
+    z-index: 2;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+
+  .gif-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity 0.3s;
+  }
+
+  .gif-card .gif-hover {
+    position: absolute;
+    inset: 0;
+    background: rgba(124,106,247,0.0);
+    transition: background 0.2s;
+    pointer-events: none;
+  }
+
+  .gif-card:hover .gif-hover {
+    background: rgba(124,106,247,0.08);
+  }
+
+  .score-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    color: var(--accent2);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 7px;
+    border-radius: 100px;
+    border: 1px solid rgba(124,106,247,0.3);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .gif-card:hover .score-badge { opacity: 1; }
+
+  .rank-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    background: rgba(0,0,0,0.7);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border2);
+  }
+
+  .gif-card:first-child .rank-badge {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  .gif-title {
+    position: absolute;
+    bottom: 0;
+    left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.85));
+    color: rgba(255,255,255,0.85);
+    font-size: 11px;
+    padding: 16px 8px 6px;
+    font-family: var(--mono);
+    opacity: 0;
+    transition: opacity 0.2s;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gif-card:hover .gif-title { opacity: 1; }
+
+  /* ── Loading state ──────────────────────────────────── */
+  .loading-overlay {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 0;
+    gap: 16px;
+  }
+
+  .loading-overlay.visible { display: flex; }
+
+  .spinner {
+    width: 36px; height: 36px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+  }
+
+  .loading-step {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: color 0.3s;
+  }
+
+  .loading-step.active { color: var(--accent2); }
+  .loading-step.done   { color: var(--green); }
+
+  .step-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  /* ── Error state ────────────────────────────────────── */
+  .error-box {
+    display: none;
+    background: rgba(248,113,113,0.07);
+    border: 1px solid rgba(248,113,113,0.25);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--red);
+    margin-bottom: 16px;
+  }
+
+  .error-box.visible { display: block; }
+
+  /* ── Tooltip on gif copy ──────────────────────────────── */
+  .copy-toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    color: var(--accent2);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 18px;
+    border-radius: 100px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .copy-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── Footer ──────────────────────────────────────────── */
+  .footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: gap;
+  }
+
+  .pipeline-trace {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .pipeline-step {
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    font-size: 10px;
+  }
+
+  .pipeline-arrow { color: var(--muted); font-size: 10px; }
+
+  /* ── Scrollbar ───────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">✦</div>
+    <div class="header-text">
+      <h1>GIF Suggester</h1>
+      <p>architecture A · zero-shot · CLIP + GIPHY + Claude Haiku</p>
+    </div>
+  </header>
+
+  <!-- Status badges -->
+  <div class="status-bar" id="statusBar">
+    <div class="badge" id="badgeBackend"><span class="dot"></span>backend</div>
+    <div class="badge" id="badgeGiphy"><span class="dot"></span>giphy</div>
+    <div class="badge" id="badgeAI"><span class="dot"></span>claude haiku</div>
+    <div class="badge" id="badgeCLIP"><span class="dot"></span>clip vit-b/32</div>
+  </div>
+
+  <!-- Chat panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <span style="background:#f87171"></span>
+      <span style="background:#fbbf24"></span>
+      <span style="background:#4ade80"></span>
+      &nbsp;chat context
+    </div>
+    <div class="messages" id="messages">
+      <div class="empty-state" id="emptyState">add messages to get started</div>
+    </div>
+    <div class="input-row">
+      <div class="role-toggle">
+        <button class="role-btn active" id="btnUser" onclick="setRole('user')">you</button>
+        <button class="role-btn" id="btnOther" onclick="setRole('other')">them</button>
+      </div>
+      <input
+        class="msg-input"
+        id="msgInput"
+        placeholder="type a message…"
+        maxlength="400"
+        autocomplete="off"
+      >
+      <button class="send-btn" onclick="addMessage()">add</button>
+    </div>
+    <div class="action-bar">
+      <button class="suggest-btn" id="suggestBtn" onclick="suggest()" disabled>
+        ✦ suggest gifs
+      </button>
+      <button class="clear-btn" onclick="clearAll()">clear</button>
+    </div>
+    <div class="style-row">
+      <span class="style-label">style modifier</span>
+      <input
+        class="style-input"
+        id="styleInput"
+        placeholder="e.g. cats, anime, space…"
+        maxlength="120"
+        autocomplete="off"
+      >
+    </div>
+    <div class="action-bar">
+      <div class="quick-fills">
+        <span class="quick" onclick="loadQuick('celebrate')">🎉 celebration</span>
+        <span class="quick" onclick="loadQuick('sad')">😢 comfort me</span>
+        <span class="quick" onclick="loadQuick('confused')">🤔 confused</span>
+        <span class="quick" onclick="loadQuick('angry')">😤 ugh</span>
+        <span class="quick" onclick="loadQuick('excited')">🚀 excited</span>
+        <span class="quick" onclick="loadQuick('sarcasm')">😏 sarcasm</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Intent display -->
+  <div class="intent-card" id="intentCard">
+    <div class="intent-header">extracted intent</div>
+    <div class="intent-chips" id="intentChips"></div>
+  </div>
+
+  <!-- Error box -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Loading -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <div class="loading-steps">
+      <div class="loading-step" id="step1"><span class="step-dot"></span>claude haiku → extracting intent…</div>
+      <div class="loading-step" id="step2"><span class="step-dot"></span>giphy → searching candidates…</div>
+      <div class="loading-step" id="step3"><span class="step-dot"></span>clip vit-b/32 → re-ranking visually…</div>
+    </div>
+  </div>
+
+  <!-- Results header -->
+  <div class="results-header" id="resultsHeader" style="display:none">
+    <div class="results-title">suggested gifs</div>
+    <div class="results-count" id="resultsCount"></div>
+  </div>
+
+  <!-- GIF grid -->
+  <div class="gif-grid" id="gifGrid"></div>
+
+  <!-- Footer pipeline trace -->
+  <div class="footer">
+    <div class="pipeline-trace">
+      <span class="pipeline-step">chat context</span>
+      <span class="pipeline-arrow">→</span>
+      <span class="pipeline-step">claude haiku</span>
+      <span class="pipeline-arrow">→</span>
+      <span class="pipeline-step">giphy search</span>
+      <span class="pipeline-arrow">→</span>
+      <span class="pipeline-step">clip re-rank</span>
+      <span class="pipeline-arrow">→</span>
+      <span class="pipeline-step">top gifs</span>
+    </div>
+    <span id="lastTiming"></span>
+  </div>
+</div>
+
+<!-- Copy toast -->
+<div class="copy-toast" id="copyToast"></div>
+
+<script>
+const API = 'http://localhost:5001';
+
+let messages = [];
+let currentRole = 'user';
+
+// ── Quick fills ──────────────────────────────────────────
+const QUICK_SCENARIOS = {
+  celebrate: [
+    { role: 'user',  text: 'I just got promoted!!!!' },
+    { role: 'other', text: 'omg seriously??' },
+    { role: 'user',  text: 'YES. starting next month, huge raise' },
+  ],
+  sad: [
+    { role: 'other', text: 'my cat passed away this morning :(' },
+    { role: 'user',  text: 'oh no, I am so so sorry' },
+    { role: 'other', text: 'she was 17 years old, best cat ever' },
+  ],
+  confused: [
+    { role: 'user',  text: 'wait so the meeting was moved to Tuesday or cancelled?' },
+    { role: 'other', text: 'I think cancelled but also maybe rescheduled?' },
+    { role: 'user',  text: 'I genuinely have no idea what is happening' },
+  ],
+  angry: [
+    { role: 'user',  text: 'they gave the project I worked on for 3 months to someone else' },
+    { role: 'other', text: 'WHAT' },
+    { role: 'user',  text: 'without even telling me. just found out in the all-hands' },
+  ],
+  excited: [
+    { role: 'other', text: 'tickets are on sale for the show next month!!' },
+    { role: 'user',  text: 'ARE YOU SERIOUS I have been waiting for this for two years' },
+    { role: 'other', text: 'we are GOING' },
+  ],
+  sarcasm: [
+    { role: 'other', text: 'oh great, the deploy is down again on a Friday afternoon' },
+    { role: 'user',  text: 'wow what a total surprise, nobody could have seen this coming' },
+    { role: 'other', text: 'totally unprecedented situation we are in' },
+  ],
+};
+
+function loadQuick(key) {
+  const scenario = QUICK_SCENARIOS[key];
+  if (!scenario) return;
+  messages = [...scenario];
+  renderMessages();
+  document.getElementById('suggestBtn').disabled = false;
+}
+
+// ── Roles ──────────────────────────────────────────────────
+function setRole(role) {
+  currentRole = role;
+  document.getElementById('btnUser').classList.toggle('active', role === 'user');
+  document.getElementById('btnOther').classList.toggle('active', role === 'other');
+}
+
+// ── Add message ───────────────────────────────────────────
+function addMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text) return;
+  messages.push({ role: currentRole, text });
+  input.value = '';
+  renderMessages();
+  document.getElementById('suggestBtn').disabled = false;
+}
+
+document.getElementById('msgInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addMessage(); }
+});
+
+function renderMessages() {
+  const container = document.getElementById('messages');
+  const empty = document.getElementById('emptyState');
+  if (messages.length === 0) {
+    container.innerHTML = '';
+    container.appendChild(empty);
+    return;
+  }
+  container.innerHTML = '';
+  messages.forEach((m, i) => {
+    const div = document.createElement('div');
+    div.className = `msg ${m.role}`;
+    const now = new Date();
+    const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+    div.innerHTML = `${escHtml(m.text)}<div class="msg-meta">${m.role === 'user' ? 'you' : 'them'} · ${time}</div>`;
+    container.appendChild(div);
+  });
+  container.scrollTop = container.scrollHeight;
+}
+
+function clearAll() {
+  messages = [];
+  renderMessages();
+  document.getElementById('suggestBtn').disabled = true;
+  document.getElementById('intentCard').classList.remove('visible');
+  document.getElementById('gifGrid').innerHTML = '';
+  document.getElementById('resultsHeader').style.display = 'none';
+  document.getElementById('errorBox').classList.remove('visible');
+  document.getElementById('lastTiming').textContent = '';
+  document.getElementById('styleInput').value = '';
+}
+
+// ── Suggest ────────────────────────────────────────────────
+async function suggest() {
+  if (messages.length === 0) return;
+
+  showLoading(true);
+  setStep(1);
+  hideError();
+  document.getElementById('gifGrid').innerHTML = '';
+  document.getElementById('resultsHeader').style.display = 'none';
+  document.getElementById('intentCard').classList.remove('visible');
+
+  const texts = messages.map(m => m.text);
+  const styleModifier = document.getElementById('styleInput').value.trim();
+
+  try {
+    const stepTimer1 = setTimeout(() => setStep(2), 600);
+    const stepTimer2 = setTimeout(() => setStep(3), 1200);
+
+    const resp = await fetch(`${API}/suggest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: texts, extra_prompt: styleModifier || '' }),
+    });
+
+    clearTimeout(stepTimer1);
+    clearTimeout(stepTimer2);
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ error: resp.statusText }));
+      throw new Error(err.error || 'Server error');
+    }
+
+    const data = await resp.json();
+
+    showLoading(false);
+    renderIntent(data.intent, data.timing);
+    renderGifs(data.gifs);
+    document.getElementById('lastTiming').textContent =
+      `total: ${data.timing?.total_ms ?? '?'}ms`;
+
+  } catch (err) {
+    showLoading(false);
+    showError(err.message);
+  }
+}
+
+// ── Loading ───────────────────────────────────────────────
+function showLoading(on) {
+  document.getElementById('loadingOverlay').classList.toggle('visible', on);
+  document.getElementById('suggestBtn').disabled = on;
+}
+
+function setStep(n) {
+  [1,2,3].forEach(i => {
+    const el = document.getElementById(`step${i}`);
+    if (i < n)  el.className = 'loading-step done';
+    else if (i === n) el.className = 'loading-step active';
+    else el.className = 'loading-step';
+  });
+}
+
+// ── Intent ────────────────────────────────────────────────
+function renderIntent(intent, timing) {
+  if (!intent) return;
+  const card = document.getElementById('intentCard');
+  const chips = document.getElementById('intentChips');
+  chips.innerHTML = '';
+
+  const add = (text, cls) => {
+    const c = document.createElement('span');
+    c.className = `chip ${cls}`;
+    c.textContent = text;
+    chips.appendChild(c);
+  };
+
+  if (intent.emotion) add(`emotion: ${intent.emotion}`, 'emotion');
+  if (intent.intent)  add(`intent: ${intent.intent}`,   'intent');
+  if (intent.mood)    add(`mood: ${intent.mood}`,        'query');
+  if (intent.queries) {
+    intent.queries.slice(0,2).forEach(q => add(`"${q}"`, 'query'));
+  }
+  if (intent.extra_prompt) add(`style: ${intent.extra_prompt}`, 'intent');
+  if (timing) {
+    add(`intent ${timing.intent_ms}ms · giphy ${timing.giphy_ms}ms · clip ${timing.clip_ms}ms`, 'timing');
+  }
+
+  card.classList.add('visible');
+}
+
+// ── GIF grid ──────────────────────────────────────────────
+function renderGifs(gifs) {
+  const grid   = document.getElementById('gifGrid');
+  const header = document.getElementById('resultsHeader');
+  const count  = document.getElementById('resultsCount');
+
+  if (!gifs || gifs.length === 0) {
+    showError('No GIFs returned. Check your GIPHY API key.');
+    return;
+  }
+
+  header.style.display = 'flex';
+  count.textContent = `${gifs.length} results`;
+  grid.innerHTML = '';
+
+  gifs.forEach((gif, i) => {
+    const card = document.createElement('div');
+    card.className = 'gif-card';
+    card.title = gif.title || '';
+
+    const img = document.createElement('img');
+    img.src = gif.preview || gif.still || '';
+    img.alt = gif.title || '';
+    img.loading = 'lazy';
+
+    card.addEventListener('mouseenter', () => { img.src = gif.preview || gif.url || ''; });
+    card.addEventListener('mouseleave', () => { img.src = gif.still || gif.preview || ''; });
+    card.addEventListener('click', () => copyGifUrl(gif));
+
+    const hover   = document.createElement('div'); hover.className = 'gif-hover';
+    const rank    = document.createElement('div'); rank.className = 'rank-badge'; rank.textContent = i + 1;
+    const score   = document.createElement('div'); score.className = 'score-badge'; score.textContent = `${(gif.score * 100).toFixed(0)}%`;
+    const title   = document.createElement('div'); title.className = 'gif-title'; title.textContent = gif.title || '';
+
+    card.append(img, hover, rank, score, title);
+    grid.appendChild(card);
+
+    card.style.opacity = '0';
+    card.style.transform = 'scale(0.94)';
+    setTimeout(() => {
+      card.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+      card.style.opacity = '1';
+      card.style.transform = 'scale(1)';
+    }, i * 60);
+  });
+}
+
+function copyGifUrl(gif) {
+  const url = gif.url || gif.preview || '';
+  navigator.clipboard.writeText(url).then(() => {
+    showToast('GIF URL copied to clipboard');
+  }).catch(() => {
+    showToast('Click to open: ' + (gif.source || url));
+    if (gif.source) window.open(gif.source, '_blank');
+  });
+}
+
+// ── Error / toast ──────────────────────────────────────────
+function showError(msg) {
+  const box = document.getElementById('errorBox');
+  box.textContent = '⚠ ' + msg;
+  box.classList.add('visible');
+}
+
+function hideError() {
+  document.getElementById('errorBox').classList.remove('visible');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('copyToast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Health check ───────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+    const data = await r.json();
+
+    setBadge('badgeBackend', 'ok',   'backend');
+    setBadge('badgeGiphy',   data.giphy_configured ? 'ok' : 'warn',
+             data.giphy_configured ? 'giphy ✓' : 'giphy ✗ no key');
+    setBadge('badgeAI',      data.anthropic_configured ? 'ok' : 'warn',
+             data.anthropic_configured ? 'claude haiku ✓' : 'haiku ✗ no key (fallback)');
+    setBadge('badgeCLIP',    'ok', `clip (${data.clip_device})`);
+
+  } catch {
+    setBadge('badgeBackend', 'err', 'backend offline');
+    setBadge('badgeGiphy',   'warn', 'giphy – unknown');
+    setBadge('badgeAI',      'warn', 'haiku – unknown');
+    setBadge('badgeCLIP',    'warn', 'clip – unknown');
+  }
+}
+
+function setBadge(id, cls, label) {
+  const el = document.getElementById(id);
+  el.className = `badge ${cls}`;
+  el.innerHTML = `<span class="dot"></span>${label}`;
+}
+
+// ── Utils ──────────────────────────────────────────────────
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Init ───────────────────────────────────────────────────
+checkHealth();
+setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
